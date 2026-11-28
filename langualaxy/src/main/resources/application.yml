@@ -2,7 +2,7 @@ spring:
   config:
     import: optional:file:.env[.properties]
 
-  # Hibernate ddl-auto(create, create-drop, validate, update)
+  # Hibernate
   jpa:
     open-in-view: false
     hibernate:
