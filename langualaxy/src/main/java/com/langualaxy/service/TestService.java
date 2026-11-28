@@ -20,6 +20,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
+@Transactional(readOnly = true)
 public class TestService {
     private final TestRepository testRepository;
 
@@ -44,12 +45,10 @@ public class TestService {
         return testMapper.toDto(testRepository.save(testMapper.toTest(request)));
     }
 
-    @Transactional(readOnly = true)
     public List<TestDTO> getAllTests() {
         return testRepository.findAll().stream().map(testMapper::toDto).toList();
     }
 
-    @Transactional(readOnly = true)
     public TestDTO getTestById(Long testId) {
         return testRepository.findById(testId).map(testMapper::toDto)
                 .orElseThrow(() -> new NotFoundException("Test", testId));
@@ -75,7 +74,6 @@ public class TestService {
         return copy.subList(0, Math.min(copy.size(), numQuestions));
     }
 
-    @Transactional(readOnly = true)
     public List<QuestionDTO> startTest(Long testId, int numQuestions) {
         if (!testRepository.existsById(testId)) {
             throw new NotFoundException("Test", testId);
@@ -92,7 +90,6 @@ public class TestService {
                 .map(q -> questionMapper.toDTO(q, optionsByQuestionId.getOrDefault(q.getId(), List.of()))).toList();
     }
 
-    @Transactional(readOnly = true)
     public TestResult submitTest(Long testId, TestSubmitRequest answers) {
         if (!testRepository.existsById(testId)) {
             throw new NotFoundException("Test", testId);
