@@ -1,6 +1,7 @@
 package com.langualaxy.controller;
 
 import com.langualaxy.config.TestProperties;
+import com.langualaxy.dto.PageResponse;
 import com.langualaxy.dto.QuestionDTO;
 import com.langualaxy.dto.TestDTO;
 import com.langualaxy.dto.TestResult;
@@ -9,6 +10,8 @@ import com.langualaxy.request.TestSubmitRequest;
 import com.langualaxy.request.TestUpdateRequest;
 import com.langualaxy.service.TestService;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -34,8 +37,8 @@ public class TestController {
     }
 
     @GetMapping("all")
-    public ResponseEntity<List<TestDTO>> getAllTests() {
-        List<TestDTO> tests = testService.getAllTests();
+    public ResponseEntity<PageResponse<TestDTO>> getAllTests(@PageableDefault(size = 10, sort = "title") Pageable pageable) {
+        PageResponse<TestDTO> tests = testService.getAllTests(pageable);
         return new ResponseEntity<>(tests, HttpStatus.OK);
     }
 
