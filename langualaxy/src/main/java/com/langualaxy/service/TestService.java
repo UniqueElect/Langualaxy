@@ -1,5 +1,6 @@
 package com.langualaxy.service;
 
+import com.langualaxy.dto.PageResponse;
 import com.langualaxy.dto.QuestionDTO;
 import com.langualaxy.dto.TestDTO;
 import com.langualaxy.dto.TestResult;
@@ -13,6 +14,7 @@ import com.langualaxy.repository.QuestionRepository;
 import com.langualaxy.repository.TestOptionRepository;
 import com.langualaxy.repository.TestRepository;
 import com.langualaxy.request.*;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -45,8 +47,8 @@ public class TestService {
         return testMapper.toDto(testRepository.save(testMapper.toTest(request)));
     }
 
-    public List<TestDTO> getAllTests() {
-        return testRepository.findAll().stream().map(testMapper::toDto).toList();
+    public PageResponse<TestDTO> getAllTests(Pageable pageable) {
+        return PageResponse.toResponse(testRepository.findAll(pageable).map(testMapper::toDto));
     }
 
     public TestDTO getTestById(Long testId) {
