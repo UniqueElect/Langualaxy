@@ -7,6 +7,7 @@ import com.langualaxy.dto.TestResult;
 import com.langualaxy.entity.Question;
 import com.langualaxy.entity.Test;
 import com.langualaxy.entity.TestOption;
+import com.langualaxy.exception.ConflictException;
 import com.langualaxy.exception.NotFoundException;
 import com.langualaxy.mapper.QuestionMapper;
 import com.langualaxy.mapper.TestMapper;
@@ -60,6 +61,9 @@ public class TestService {
     public TestDTO updateTest(Long testId, TestUpdateRequest request) {
         Test test = testRepository.findById(testId)
                 .orElseThrow(() -> new NotFoundException("Test", testId));
+        if(!test.getVersion().equals(request.version())){
+            throw new ConflictException("Your data is outdated");
+        }
         test.setTitle(request.title());
         return testMapper.toDto(testRepository.save(test));
     }

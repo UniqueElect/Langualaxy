@@ -14,7 +14,7 @@ public class TestMapper {
     }
 
     public TestDTO toDto(Test test) {
-        return new TestDTO(test.getId(), test.getTitle());
+        return new TestDTO(test.getId(), test.getTitle(), test.getVersion());
     }
 
     public Test toTest(TestCreationRequest request) {
