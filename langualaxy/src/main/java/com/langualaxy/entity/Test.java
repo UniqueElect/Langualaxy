@@ -24,6 +24,8 @@ public class Test {
     @OneToMany(mappedBy = "test", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     private List<Question> questions = new ArrayList<>();
     private String title;
+    @Version
+    private Long version;
 
     public void addQuestion(Question question) {
         questions.add(question);
