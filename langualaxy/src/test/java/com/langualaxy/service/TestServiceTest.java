@@ -65,10 +65,10 @@ public class TestServiceTest {
         test.setVersion(0L);
         when(testRepository.findById(2L)).thenReturn(Optional.of(test));
         TestUpdateRequest request = new TestUpdateRequest("Grammar test", 0L);
-        when(testRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(testRepository.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
         TestDTO dto = testService.updateTest(2L, request);
         assertEquals("Grammar test", dto.title());
-        verify(testRepository).save(any());
+        verify(testRepository).saveAndFlush(any());
     }
 
     @Test
@@ -80,7 +80,7 @@ public class TestServiceTest {
         ConflictException ex = assertThrows(ConflictException.class,
                 () -> testService.updateTest(2L, request));
         assertEquals("Your data is outdated", ex.getMessage());
-        verify(testRepository, never()).save(any());
+        verify(testRepository, never()).saveAndFlush(   any());
     }
 
     @Test

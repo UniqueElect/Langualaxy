@@ -65,7 +65,7 @@ public class TestService {
             throw new ConflictException("Your data is outdated");
         }
         test.setTitle(request.title());
-        return testMapper.toDto(testRepository.save(test));
+        return testMapper.toDto(testRepository.saveAndFlush(test));
     }
 
     @Transactional

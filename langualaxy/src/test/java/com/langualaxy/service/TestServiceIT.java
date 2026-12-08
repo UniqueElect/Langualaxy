@@ -4,6 +4,7 @@ import com.langualaxy.dto.TestDTO;
 import com.langualaxy.request.OptionRequest;
 import com.langualaxy.request.QuestionRequest;
 import com.langualaxy.request.TestCreationRequest;
+import com.langualaxy.request.TestUpdateRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -24,6 +25,20 @@ public class TestServiceIT {
     @Autowired TestService testService;
     @Test
     void createAndRead(){
+        TestDTO created = createTest();
+        assertThat(testService.getTestById(created.id()).title()).isEqualTo("IQ test");
+    }
+    @Test
+    void createAndUpdateTest(){
+        TestDTO created = createTest();
+        TestUpdateRequest request = new TestUpdateRequest("Icq test", created.version());
+        TestDTO updated = testService.updateTest(created.id(), request);
+        TestUpdateRequest request2 = new TestUpdateRequest("ICQ test", updated.version());
+        testService.updateTest(updated.id(), request2);
+        assertThat(testService.getTestById(updated.id()).title()).isEqualTo("ICQ test");
+    }
+
+    TestDTO createTest(){
         OptionRequest option1 = new OptionRequest();
         option1.setText("4");
         option1.setCorrect(true);
@@ -39,7 +54,6 @@ public class TestServiceIT {
         TestCreationRequest request = new TestCreationRequest();
         request.setName("IQ test");
         request.setQuestions(List.of(question));
-        TestDTO created = testService.createTest(request);
-        assertThat(testService.getTestById(created.id()).title()).isEqualTo("IQ test");
+        return testService.createTest(request);
     }
 }
