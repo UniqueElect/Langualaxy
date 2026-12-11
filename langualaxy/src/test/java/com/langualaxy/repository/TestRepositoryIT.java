@@ -34,9 +34,9 @@ public class TestRepositoryIT {
     void migrationTest(){
         MigrationInfoService info = flyway.info();
         assertAll(
-        () -> assertThat(info.applied()).hasSize(3),
+        () -> assertThat(info.applied()).hasSize(4),
         () -> assertThat(info.applied()).allMatch(m -> m.getState().equals(MigrationState.SUCCESS)),
-        () -> assertThat(info.current().getVersion().getVersion()).isEqualTo("3"),
+        () -> assertThat(info.current().getVersion().getVersion()).isEqualTo("4"),
         () -> assertThat(info.pending()).isEmpty()
         );
     }
