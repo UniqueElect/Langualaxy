@@ -13,6 +13,7 @@ A language-learning web app: learners take multiple-choice tests, practise vocab
 - **Flashcards.** Picture cards with a word, grouped by theme. Uploading a card with a new theme creates the theme automatically.
 - **Lessons.** Upload, download and rename study files.
 - **Themes.** Manage the themes that group flashcards.
+- **Accounts.** Register and log in to get a JWT. Anyone can browse tests; changing data requires a logged-in user, and user management is for admins only.
 
 ## Under the hood
 
@@ -20,15 +21,20 @@ A language-learning web app: learners take multiple-choice tests, practise vocab
 - **No N+1 queries.** Starting a test takes three SQL queries no matter how many questions it has: an existence check, the questions, and all their answer options in one batch.
 - **Persistence settings.** All `@ManyToOne` associations are lazy, `open-in-view` is disabled, and every service method runs in a transaction (read-only for queries). Deleting a test cascades to its questions and answer options.
 - **Light file list.** The lessons list loads only file metadata through a JPQL constructor expression; file contents are read only on download.
-- **Consistent errors.** A global `@RestControllerAdvice` returns Problem Details JSON, so a missing resource is a clear 404 instead of an empty response.
+- **Stateless JWT authentication.** Spring Security 6 with a custom `OncePerRequestFilter`. The client logs in once and gets a token signed with HMAC-SHA256 that expires after an hour, then sends it as `Authorization: Bearer <token>`. There are no server sessions, and passwords are stored as BCrypt hashes. A missing or invalid token returns 401, and a valid token without the required role returns 403.
+- **Optimistic locking.** Tests carry a `@Version` field. An edit based on stale data returns 409 Conflict instead of silently overwriting someone else's change.
+- **Flyway migrations.** The schema lives in versioned SQL migrations; Hibernate only validates it on startup.
+- **Consistent errors.** A global `@RestControllerAdvice` returns Problem Details JSON: a missing resource is a clear 404, an outdated edit is 409, and a wrong password is 401.
+- **Tests.** Unit tests with JUnit 5 and Mockito, web-layer tests with `@WebMvcTest` and MockMvc (including the security rules), and integration tests against a real MariaDB in Testcontainers.
 - **Constructor injection** throughout, with no field `@Autowired`.
 
 ## Tech stack
 
 | Layer | Technologies |
 | --- | --- |
-| Backend | Java 17, Spring Boot 3.2, Spring Web, Spring Data JPA / Hibernate, Maven |
-| Database | MariaDB |
+| Backend | Java 17, Spring Boot 3.2, Spring Web, Spring Data JPA / Hibernate, Spring Security 6, JWT (jjwt), Maven |
+| Database | MariaDB, Flyway |
+| Testing | JUnit 5, Mockito, MockMvc, Testcontainers |
 | Frontend | Vue 3, Vue Router, Bootstrap 5 |
 
 ## Project structure
@@ -42,8 +48,10 @@ langualaxy/            Spring Boot backend
     entity/            JPA entities
     dto/, request/     response and request models
     mapper/            entity <-> DTO mapping
-    exception/         NotFoundException and the global error handler
-    config/            CORS and configuration properties
+    exception/         custom exceptions and the global error handler
+    security/          JWT authentication filter
+    config/            security, CORS and configuration properties
+  src/main/resources/db/migration/   Flyway migrations
 langualaxy front/      Vue 3 frontend
 ```
 
@@ -70,7 +78,7 @@ docker run --name langualaxy-db \
 
 ```bash
 cd langualaxy
-cp .env.example .env    # then fill in DB_URL and DB_PASSWORD
+cp .env.example .env    # then fill in DB_URL, DB_PASSWORD and JWT_SECRET
 ./mvnw spring-boot:run  # on Windows: mvnw.cmd spring-boot:run
 ```
 
@@ -78,8 +86,20 @@ cp .env.example .env    # then fill in DB_URL and DB_PASSWORD
 | --- | --- |
 | `DB_URL` | `jdbc:mariadb://localhost:3306/langualaxy?useUnicode=true&characterEncoding=utf8` |
 | `DB_PASSWORD` | the root password you set for MariaDB |
+| `JWT_SECRET` | a random Base64 key of 32 bytes, used to sign tokens (see below) |
 
-The other variables in `.env.example` are reserved for authentication, which is not enabled yet. The API starts on `http://localhost:8080`, and tables are created automatically on first run.
+Generate `JWT_SECRET` once and keep it out of Git:
+
+```bash
+openssl rand -base64 32    # Linux, macOS, Git Bash
+```
+
+```powershell
+# Windows PowerShell
+$b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
+```
+
+The app will not start without it. The API starts on `http://localhost:8080`, and Flyway creates the tables on first run.
 
 ### 3. Run the frontend
 
@@ -91,13 +111,27 @@ npm run serve
 
 Start the backend first: the Vue dev server then runs on `http://localhost:8081`, which is the origin the backend allows for CORS.
 
-### 4. Add a test
+### 4. Register, log in and add a test
 
-Open `http://localhost:8081/tests` and click **Create test**. Or send the same data straight to the API:
+The frontend has no login page yet, so for now create tests through the API. First register and log in:
+
+```bash
+curl -X POST http://localhost:8080/api/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{ "username": "demo", "email": "demo@example.com", "password": "demo-password" }'
+
+curl -X POST http://localhost:8080/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{ "username": "demo", "password": "demo-password" }'
+# → { "token": "eyJhbGciOiJIUzI1NiJ9..." }
+```
+
+Then send the token with the request:
 
 ```bash
 curl -X POST http://localhost:8080/api/tests \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <token>" \
   -d '{
         "name": "Present Simple",
         "questions": [
@@ -114,9 +148,13 @@ curl -X POST http://localhost:8080/api/tests \
 
 ## API overview
 
+Without a token you can only register, log in and read tests (`GET /api/tests/**`). Every other endpoint needs `Authorization: Bearer <token>`.
+
 | Resource | Base path | Notable endpoints |
 | --- | --- | --- |
-| Tests | `/api/tests` | `POST /api/tests` creates a test with its questions and options; `GET /{id}/start` returns up to 10 random questions without correct answers; `POST /{id}/submit` checks the answers and returns the ids of correctly answered questions |
+| Auth | `/api/auth` | `POST /register` creates an account (409 if the username or email is taken); `POST /login` returns `{ "token": "..." }` (401 on a wrong username or password) |
+| Users | `/api/users` | admin only: `GET /all`, `GET /get/{id}` |
+| Tests | `/api/tests` | `POST /api/tests` creates a test with its questions and options; `POST /edit/{id}` renames a test and needs its current `version` (409 if it is outdated); `GET /{id}/start` returns up to 10 random questions without correct answers; `POST /{id}/submit` checks the answers and returns the ids of correctly answered questions |
 | Questions | `/api/questions` | create, read and update single questions |
 | Answer options | `/api/test-options` | `GET /question/{questionId}` lists the options of a question |
 | Flashcards | `/api/flashcards` | `POST /create` is a multipart upload of theme, word and image; `GET /get/{themeId}` lists the cards of a theme |
