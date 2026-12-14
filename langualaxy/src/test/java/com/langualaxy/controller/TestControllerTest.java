@@ -10,7 +10,9 @@ import com.langualaxy.request.OptionRequest;
 import com.langualaxy.request.QuestionRequest;
 import com.langualaxy.request.TestCreationRequest;
 import com.langualaxy.request.TestUpdateRequest;
+import com.langualaxy.service.JwtService;
 import com.langualaxy.service.TestService;
+import io.jsonwebtoken.MalformedJwtException;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,6 +20,8 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.userdetails.User;
+import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -37,6 +41,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 public class TestControllerTest {
     @MockBean
     TestProperties testProperties;
+    @MockBean
+    JwtService jwtService;
+    @MockBean
+    UserDetailsService userDetailsService;
     @Autowired
     MockMvc mockMvc;
     @Autowired
@@ -54,22 +62,35 @@ public class TestControllerTest {
     }
 
     @Test
-    @WithMockUser
-    void createTest() throws Exception {
+    void createTestWithValidTokenReturns201() throws Exception {
         TestCreationRequest request = validRequest();
-
+        when(jwtService.readJwt("good")).thenReturn("user");
+        when(userDetailsService.loadUserByUsername("user"))
+                .thenReturn(User.withUsername("user").password("x").roles("USER").build());
         when(testService.createTest(any())).thenReturn(new TestDTO(1L, "IQ test", 1L));
 
         mockMvc.perform(post("/api/tests")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
+                        .content(objectMapper.writeValueAsString(request))
+                        .header("Authorization", "Bearer good"))
                 .andExpect(status().isCreated());
     }
 
     @Test
-    void createTestReturns401() throws Exception {
+    void createTestWithBadTokenReturns401() throws Exception {
         TestCreationRequest request = validRequest();
+        when(jwtService.readJwt("bad")).thenThrow(new MalformedJwtException("bad"));
+        mockMvc.perform(post("/api/tests")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request))
+                        .header("Authorization", "Bearer bad"))
+                .andExpect(status().isUnauthorized());
+        verify(testService, never()).createTest(any());
+    }
 
+    @Test
+    void createTestWithoutTokenReturns401() throws Exception {
+        TestCreationRequest request = validRequest();
         mockMvc.perform(post("/api/tests")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
@@ -130,4 +151,5 @@ public class TestControllerTest {
         mockMvc.perform(get("/api/tests/get/{testId}", 2L))
                 .andExpect(status().isNotFound());
     }
+
 }

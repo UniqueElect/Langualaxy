@@ -1,5 +1,6 @@
 package com.langualaxy.controller;
 
+import com.langualaxy.dto.TokenDTO;
 import com.langualaxy.dto.UserDTO;
 import com.langualaxy.request.LoginRequest;
 import com.langualaxy.request.RegisterRequest;
@@ -27,7 +28,7 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<String> login(LoginRequest request) {
-        return new ResponseEntity<>(HttpStatus.OK);
+    public ResponseEntity<TokenDTO> login(@Valid @RequestBody LoginRequest request) {
+        return new ResponseEntity<>(authService.login(request), HttpStatus.OK);
     }
 }
