@@ -43,7 +43,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                     new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities());
             SecurityContextHolder.getContext().setAuthentication(authenticationToken);
         } catch (JwtException | UsernameNotFoundException | IllegalArgumentException e) {
-            // Invalid token - user stay authenticated
+            // Invalid token - user stay unauthenticated
         }
         filterChain.doFilter(request, response);
     }

@@ -6,6 +6,7 @@ import com.langualaxy.entity.AppUser;
 import com.langualaxy.exception.ConflictException;
 import com.langualaxy.mapper.UserMapper;
 import com.langualaxy.repository.UserRepository;
+import com.langualaxy.request.LoginRequest;
 import com.langualaxy.request.RegisterRequest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -14,6 +15,9 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -27,12 +31,17 @@ public class AuthServiceTest {
     UserRepository userRepository;
     @Mock
     PasswordEncoder passwordEncoder;
+    @Mock
+    AuthenticationManager authenticationManager;
+    @Mock
+    JwtService jwtService;
     @InjectMocks
     AuthService authService;
     @Spy
     UserMapper userMapper;
+
     @Test
-    void repositorySavesEncodedPassword(){
+    void repositorySavesEncodedPassword() {
         when(passwordEncoder.encode("aboba")).thenReturn("hashed");
         RegisterRequest request = new RegisterRequest
                 ("Tester", "tester@gmail.com", "aboba");
@@ -42,12 +51,35 @@ public class AuthServiceTest {
         verify(userRepository).save(captor.capture());
         assertEquals("hashed", captor.getValue().getPassword());
     }
+
     @Test
-    void repositoryDoesntSaveDupeUsername(){
+    void repositoryDoesntSaveDupeUsername() {
         RegisterRequest request = new RegisterRequest
                 ("Tester", "tester@gmail.com", "aboba");
         when(userRepository.existsByUsername("Tester")).thenReturn(true);
         assertThrows(ConflictException.class, () -> authService.register(request));
         verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void loginReturnsToken() {
+        LoginRequest request = new LoginRequest("Tester", "12345678");
+        UsernamePasswordAuthenticationToken authRequest = new UsernamePasswordAuthenticationToken(
+                request.username(), request.password());
+        when(jwtService.generateToken("Tester")).thenReturn("good");
+        assertEquals("good", authService.login(request).token());
+        verify(authenticationManager).authenticate(authRequest);
+    }
+
+    @Test
+    void authenticateThrowBadCredentials() {
+        LoginRequest request = new LoginRequest("Tester", "12345678");
+        UsernamePasswordAuthenticationToken authRequest = new UsernamePasswordAuthenticationToken(
+                request.username(), request.password());
+        when(authenticationManager.authenticate(authRequest))
+                .thenThrow(new BadCredentialsException("Wrong username or password"));
+        assertThrows(BadCredentialsException.class,
+                () -> authService.login(request));
+        verify(jwtService, never()).generateToken(any());
     }
 }
