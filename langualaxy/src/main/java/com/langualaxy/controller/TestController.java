@@ -55,7 +55,7 @@ public class TestController {
 
     }
 
-    @PostMapping("delete/{testId}")
+    @GetMapping("delete/{testId}")
     public ResponseEntity<Void> deleteTest(@PathVariable Long testId) {
         testService.deleteTest(testId);
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);

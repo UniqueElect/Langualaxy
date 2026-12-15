@@ -4,12 +4,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.langualaxy.config.SecurityConfig;
 import com.langualaxy.config.TestProperties;
 import com.langualaxy.dto.TestDTO;
+import com.langualaxy.dto.TestResult;
 import com.langualaxy.exception.ConflictException;
 import com.langualaxy.exception.NotFoundException;
-import com.langualaxy.request.OptionRequest;
-import com.langualaxy.request.QuestionRequest;
-import com.langualaxy.request.TestCreationRequest;
-import com.langualaxy.request.TestUpdateRequest;
+import com.langualaxy.request.*;
 import com.langualaxy.service.JwtService;
 import com.langualaxy.service.TestService;
 import io.jsonwebtoken.MalformedJwtException;
@@ -25,6 +23,8 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -33,8 +33,7 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(TestController.class)
 @Import(SecurityConfig.class)
@@ -64,9 +63,10 @@ public class TestControllerTest {
     @Test
     void createTestWithValidTokenReturns201() throws Exception {
         TestCreationRequest request = validRequest();
-        when(jwtService.readJwt("good")).thenReturn("user");
-        when(userDetailsService.loadUserByUsername("user"))
-                .thenReturn(User.withUsername("user").password("x").roles("USER").build());
+        when(jwtService.readJwt("good")).thenReturn("admin");
+        when(userDetailsService.loadUserByUsername("admin"))
+
+                .thenReturn(User.withUsername("admin").password("x").roles("ADMIN").build());
         when(testService.createTest(any())).thenReturn(new TestDTO(1L, "IQ test", 1L));
 
         mockMvc.perform(post("/api/tests")
@@ -94,7 +94,9 @@ public class TestControllerTest {
         mockMvc.perform(post("/api/tests")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isUnauthorized());
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
         verify(testService, never()).createTest(any());
     }
 
@@ -119,7 +121,7 @@ public class TestControllerTest {
     }
 
     @Test
-    @WithMockUser
+    @WithMockUser(roles = "ADMIN")
     void createTestWithNoQuestionsReturnsBadRequest() throws Exception {
 
         TestCreationRequest request = new TestCreationRequest();
@@ -134,7 +136,7 @@ public class TestControllerTest {
     }
 
     @Test
-    @WithMockUser
+    @WithMockUser(roles = "ADMIN")
     void updateWithOutdatedVersionReturns409() throws Exception {
         TestUpdateRequest request = new TestUpdateRequest("Iq test", 1L);
         when(testService.updateTest(eq(2L), any(TestUpdateRequest.class)))
@@ -152,4 +154,29 @@ public class TestControllerTest {
                 .andExpect(status().isNotFound());
     }
 
+    @Test
+    @WithMockUser(roles = "USER")
+    void updateWithoutAdminRoleReturns403() throws Exception {
+        TestUpdateRequest request = new TestUpdateRequest("Iq test", 1L);
+        mockMvc.perform(post("/api/tests/edit/{testId}", 2L)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(status().isForbidden());
+        verify(testService, never()).updateTest(any(), any());
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    void userCanSubmitTest() throws Exception {
+        TestSubmitRequest request = new TestSubmitRequest();
+        request.setAnswers(new HashMap<>());
+        when(testService.submitTest(eq(2L), any(TestSubmitRequest.class)))
+                .thenReturn(new TestResult(new HashSet<>()));
+        mockMvc.perform(post("/api/tests/{testId}/submit", 2L)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(jsonPath("$.correct").isArray())
+                .andExpect(status().isOk());
+    }
 }
