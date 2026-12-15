@@ -13,7 +13,7 @@ A language-learning web app: learners take multiple-choice tests, practise vocab
 - **Flashcards.** Picture cards with a word, grouped by theme. Uploading a card with a new theme creates the theme automatically.
 - **Lessons.** Upload, download and rename study files.
 - **Themes.** Manage the themes that group flashcards.
-- **Accounts.** Register and log in to get a JWT. Anyone can browse tests; changing data requires a logged-in user, and user management is for admins only.
+- **Accounts and roles.** Register and log in to get a JWT. Anyone can browse and take tests, logged-in users can also see flashcards, themes and files, and creating, editing or deleting content is for admins only.
 
 ## Under the hood
 
@@ -21,7 +21,7 @@ A language-learning web app: learners take multiple-choice tests, practise vocab
 - **No N+1 queries.** Starting a test takes three SQL queries no matter how many questions it has: an existence check, the questions, and all their answer options in one batch.
 - **Persistence settings.** All `@ManyToOne` associations are lazy, `open-in-view` is disabled, and every service method runs in a transaction (read-only for queries). Deleting a test cascades to its questions and answer options.
 - **Light file list.** The lessons list loads only file metadata through a JPQL constructor expression; file contents are read only on download.
-- **Stateless JWT authentication.** Spring Security 6 with a custom `OncePerRequestFilter`. The client logs in once and gets a token signed with HMAC-SHA256 that expires after an hour, then sends it as `Authorization: Bearer <token>`. There are no server sessions, and passwords are stored as BCrypt hashes. A missing or invalid token returns 401, and a valid token without the required role returns 403.
+- **Stateless JWT authentication.** Spring Security 6 with a custom `OncePerRequestFilter`. The client logs in once and gets a token signed with HMAC-SHA256 that expires after an hour, then sends it as `Authorization: Bearer <token>`. There are no server sessions, and passwords are stored as BCrypt hashes. A missing or invalid token returns 401, and a valid token without the required role returns 403; both come back as Problem Details JSON from a custom `AuthenticationEntryPoint` and `AccessDeniedHandler`, like every other error.
 - **Optimistic locking.** Tests carry a `@Version` field. An edit based on stale data returns 409 Conflict instead of silently overwriting someone else's change.
 - **Flyway migrations.** The schema lives in versioned SQL migrations; Hibernate only validates it on startup.
 - **Consistent errors.** A global `@RestControllerAdvice` returns Problem Details JSON: a missing resource is a clear 404, an outdated edit is 409, and a wrong password is 401.
@@ -78,7 +78,7 @@ docker run --name langualaxy-db \
 
 ```bash
 cd langualaxy
-cp .env.example .env    # then fill in DB_URL, DB_PASSWORD and JWT_SECRET
+cp .env.example .env    # then fill in the variables below
 ./mvnw spring-boot:run  # on Windows: mvnw.cmd spring-boot:run
 ```
 
@@ -87,6 +87,11 @@ cp .env.example .env    # then fill in DB_URL, DB_PASSWORD and JWT_SECRET
 | `DB_URL` | `jdbc:mariadb://localhost:3306/langualaxy?useUnicode=true&characterEncoding=utf8` |
 | `DB_PASSWORD` | the root password you set for MariaDB |
 | `JWT_SECRET` | a random Base64 key of 32 bytes, used to sign tokens (see below) |
+| `ADMIN_USERNAME` | optional: `admin` |
+| `ADMIN_EMAIL` | optional: `admin@example.com` |
+| `ADMIN_PASSWORD` | optional: a password for the admin account |
+
+If `ADMIN_USERNAME` is set, the app creates that admin account on startup, unless it already exists. Accounts created through `/api/auth/register` always get the regular user role.
 
 Generate `JWT_SECRET` once and keep it out of Git:
 
@@ -111,18 +116,14 @@ npm run serve
 
 Start the backend first: the Vue dev server then runs on `http://localhost:8081`, which is the origin the backend allows for CORS.
 
-### 4. Register, log in and add a test
+### 4. Log in as admin and add a test
 
-The frontend has no login page yet, so for now create tests through the API. First register and log in:
+The frontend has no login page yet, and only admins can create tests, so for now use the API with the admin account from your `.env`. First log in:
 
 ```bash
-curl -X POST http://localhost:8080/api/auth/register \
-  -H "Content-Type: application/json" \
-  -d '{ "username": "demo", "email": "demo@example.com", "password": "demo-password" }'
-
 curl -X POST http://localhost:8080/api/auth/login \
   -H "Content-Type: application/json" \
-  -d '{ "username": "demo", "password": "demo-password" }'
+  -d '{ "username": "admin", "password": "<ADMIN_PASSWORD>" }'
 # → { "token": "eyJhbGciOiJIUzI1NiJ9..." }
 ```
 
@@ -148,7 +149,13 @@ curl -X POST http://localhost:8080/api/tests \
 
 ## API overview
 
-Without a token you can only register, log in and read tests (`GET /api/tests/**`). Every other endpoint needs `Authorization: Bearer <token>`.
+Access rules:
+
+- **No token:** register, log in, read tests (`GET /api/tests/**`) and submit answers (`POST /api/tests/{id}/submit`).
+- **Any logged-in user:** also read flashcards, themes, questions and files.
+- **Admin only:** every other `POST`, every `.../delete/...` endpoint, and `/api/users`.
+
+Send the token as `Authorization: Bearer <token>`. Without it a protected endpoint returns 401; with a user token on an admin endpoint it returns 403.
 
 | Resource | Base path | Notable endpoints |
 | --- | --- | --- |
