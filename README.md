@@ -26,6 +26,8 @@ A language-learning web app: learners take multiple-choice tests, practise vocab
 - **Flyway migrations.** The schema lives in versioned SQL migrations; Hibernate only validates it on startup.
 - **Consistent errors.** A global `@RestControllerAdvice` returns Problem Details JSON: a missing resource is a clear 404, an outdated edit is 409, and a wrong password is 401.
 - **Tests.** Unit tests with JUnit 5 and Mockito, web-layer tests with `@WebMvcTest` and MockMvc (including the security rules), and integration tests against a real MariaDB in Testcontainers.
+- **Containerised.** A multi-stage Dockerfile builds the jar with Maven and runs it on a slim JRE image. Docker Compose starts the API together with MariaDB and waits for the database health check before starting the app.
+- **Profiles and logging.** `dev` is the default profile for local runs, and Docker Compose runs `prod`. SLF4J logs successful logins (INFO), failed logins (WARN) and unexpected errors (ERROR, while the client gets a generic 500); passwords and tokens never go into the logs.
 - **Constructor injection** throughout, with no field `@Autowired`.
 
 ## Tech stack
@@ -35,6 +37,7 @@ A language-learning web app: learners take multiple-choice tests, practise vocab
 | Backend | Java 17, Spring Boot 3.2, Spring Web, Spring Data JPA / Hibernate, Spring Security 6, JWT (jjwt), Maven |
 | Database | MariaDB, Flyway |
 | Testing | JUnit 5, Mockito, MockMvc, Testcontainers |
+| Containers | Docker (multi-stage build), Docker Compose |
 | Frontend | Vue 3, Vue Router, Bootstrap 5 |
 
 ## Project structure
@@ -52,6 +55,8 @@ langualaxy/            Spring Boot backend
     security/          JWT authentication filter
     config/            security, CORS and configuration properties
   src/main/resources/db/migration/   Flyway migrations
+  Dockerfile           multi-stage build: Maven -> JRE image
+  docker-compose.yml   API + MariaDB
 langualaxy front/      Vue 3 frontend
 ```
 
@@ -59,9 +64,21 @@ langualaxy front/      Vue 3 frontend
 
 ### Prerequisites
 
-- JDK 17+
-- Node.js 18+
-- MariaDB, or Docker to run it in a container
+- Docker, for the quick start
+- JDK 17+ and MariaDB (or Docker for the database), to run the backend from your IDE
+- Node.js 18+, for the frontend
+
+### Quick start: Docker Compose
+
+```bash
+cd langualaxy
+cp .env.example .env    # fill in DB_PASSWORD, JWT_SECRET and, optionally, the ADMIN_* variables (see step 2)
+docker compose up --build
+```
+
+This builds the backend image, starts MariaDB with a persistent volume and runs the API on `http://localhost:8080` with the `prod` profile. Inside Compose the app reaches the database by its service name, so `DB_URL` from `.env` is overridden. Stop everything with `docker compose down`; add `-v` to delete the database volume as well.
+
+To run the backend from your IDE instead, follow steps 1 and 2.
 
 ### 1. Start the database
 
@@ -104,7 +121,7 @@ openssl rand -base64 32    # Linux, macOS, Git Bash
 $b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
 ```
 
-The app will not start without it. The API starts on `http://localhost:8080`, and Flyway creates the tables on first run.
+The app will not start without it. The API starts on `http://localhost:8080` with the `dev` profile, and Flyway creates the tables on first run.
 
 ### 3. Run the frontend
 

@@ -8,6 +8,8 @@ import com.langualaxy.mapper.UserMapper;
 import com.langualaxy.repository.UserRepository;
 import com.langualaxy.request.LoginRequest;
 import com.langualaxy.request.RegisterRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -21,6 +23,7 @@ public class AuthService {
     private final JwtService jwtService;
 
     private final AuthenticationManager authenticationManager;
+    private static final Logger log = LoggerFactory.getLogger(AuthService.class);
 
     public AuthService(PasswordEncoder passwordEncoder, UserRepository userRepository,
                        UserMapper userMapper, AuthenticationManager authenticationManager, JwtService jwtService) {
@@ -44,10 +47,12 @@ public class AuthService {
     }
 
     public TokenDTO login(LoginRequest request) {
+        String username = request.username();
         UsernamePasswordAuthenticationToken authRequest = new UsernamePasswordAuthenticationToken(
-                request.username(), request.password());
+                username, request.password());
         authenticationManager.authenticate(authRequest);
-        String jwt = jwtService.generateToken(request.username());
+        String jwt = jwtService.generateToken(username);
+        log.info("User {} logged in successfully", username);
         return new TokenDTO(jwt);
     }
 }

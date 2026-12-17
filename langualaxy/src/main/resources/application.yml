@@ -2,12 +2,14 @@ spring:
   config:
     import: optional:file:.env[.properties]
 
+  profiles:
+    default: dev
+
   # Hibernate
   jpa:
     open-in-view: false
     hibernate:
       ddl-auto: validate
-    show-sql: true
 
   # Database
   datasource:
@@ -26,4 +28,3 @@ langualaxy:
     username: ${ADMIN_USERNAME:}
     email: ${ADMIN_EMAIL:}
     password: ${ADMIN_PASSWORD:}
-
