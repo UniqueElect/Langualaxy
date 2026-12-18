@@ -1,37 +1,43 @@
 package com.langualaxy.service;
 
+import com.langualaxy.AbstractIntegrationTest;
 import com.langualaxy.dto.TestDTO;
+import com.langualaxy.repository.TestRepository;
 import com.langualaxy.request.OptionRequest;
 import com.langualaxy.request.QuestionRequest;
 import com.langualaxy.request.TestCreationRequest;
 import com.langualaxy.request.TestUpdateRequest;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.test.context.ActiveProfiles;
-import org.testcontainers.containers.MariaDBContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
-@Testcontainers
+
 @SpringBootTest
 @ActiveProfiles("test")
-public class TestServiceIT {
-    @Container
-    @ServiceConnection
-    static MariaDBContainer<?> mariadb = new MariaDBContainer<>("mariadb:11");
-    @Autowired TestService testService;
+public class TestServiceIT extends AbstractIntegrationTest {
+    @Autowired
+    TestService testService;
+    @Autowired
+    TestRepository testRepository;
+
+    @AfterEach
+    void clear() {
+        testRepository.deleteAll();
+    }
+
     @Test
-    void createAndRead(){
+    void createAndRead() {
         TestDTO created = createTest();
         assertThat(testService.getTestById(created.id()).title()).isEqualTo("IQ test");
     }
+
     @Test
-    void createAndUpdateTest(){
+    void createAndUpdateTest() {
         TestDTO created = createTest();
         TestUpdateRequest request = new TestUpdateRequest("Icq test", created.version());
         TestDTO updated = testService.updateTest(created.id(), request);
@@ -40,7 +46,7 @@ public class TestServiceIT {
         assertThat(testService.getTestById(updated.id()).title()).isEqualTo("ICQ test");
     }
 
-    TestDTO createTest(){
+    TestDTO createTest() {
         OptionRequest option1 = new OptionRequest();
         option1.setText("4");
         option1.setCorrect(true);
