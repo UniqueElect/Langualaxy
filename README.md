@@ -1,5 +1,7 @@
 # Langualaxy
 
+[![CI](https://github.com/UniqueElect/Langualaxy/actions/workflows/ci.yml/badge.svg)](https://github.com/UniqueElect/Langualaxy/actions/workflows/ci.yml)
+
 ![Logo](langualaxy%20front/src/assets/langualaxy_logo.jpeg)
 
 A language-learning web app: learners take multiple-choice tests, practise vocabulary with picture flashcards grouped by theme, and download lesson materials. Built as my university diploma project; now being developed further as a portfolio project.
@@ -25,7 +27,7 @@ A language-learning web app: learners take multiple-choice tests, practise vocab
 - **Optimistic locking.** Tests carry a `@Version` field. An edit based on stale data returns 409 Conflict instead of silently overwriting someone else's change.
 - **Flyway migrations.** The schema lives in versioned SQL migrations; Hibernate only validates it on startup.
 - **Consistent errors.** A global `@RestControllerAdvice` returns Problem Details JSON: a missing resource is a clear 404, an outdated edit is 409, and a wrong password is 401.
-- **Tests.** Unit tests with JUnit 5 and Mockito, web-layer tests with `@WebMvcTest` and MockMvc (including the security rules), and integration tests against a real MariaDB in Testcontainers.
+- **Tests and CI.** Unit tests with JUnit 5 and Mockito, web-layer tests with `@WebMvcTest` and MockMvc (including the security rules), and integration tests (`*IT`) against a real MariaDB in Testcontainers, sharing one container. Surefire runs the unit tests and Failsafe runs the integration tests; GitHub Actions runs `mvn verify` on every push and pull request to `main`.
 - **Containerised.** A multi-stage Dockerfile builds the jar with Maven and runs it on a slim JRE image. Docker Compose starts the API together with MariaDB and waits for the database health check before starting the app.
 - **Profiles and logging.** `dev` is the default profile for local runs, and Docker Compose runs `prod`. SLF4J logs successful logins (INFO), failed logins (WARN) and unexpected errors (ERROR, while the client gets a generic 500); passwords and tokens never go into the logs.
 - **Constructor injection** throughout, with no field `@Autowired`.
@@ -162,6 +164,14 @@ curl -X POST http://localhost:8080/api/tests \
           }
         ]
       }'
+```
+
+### Running the tests
+
+```bash
+cd langualaxy
+./mvnw test     # unit and web-layer tests
+./mvnw verify   # everything, including the integration tests (Docker must be running)
 ```
 
 ## API overview
