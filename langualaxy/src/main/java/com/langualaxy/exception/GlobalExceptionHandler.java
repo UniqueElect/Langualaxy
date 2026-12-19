@@ -2,6 +2,7 @@ package com.langualaxy.exception;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.data.mapping.PropertyReferenceException;
 import org.springframework.http.*;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.validation.FieldError;
@@ -39,6 +40,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, "Unexpected error happened");
     }
 
+    @ExceptionHandler
+    public ProblemDetail handlePropertyReferenceException(PropertyReferenceException e){
+        log.debug("Unknown sort property: {}", e.getPropertyName());
+        return ProblemDetail.forStatusAndDetail
+                (HttpStatus.BAD_REQUEST, "Unknown sort property: " + e.getPropertyName());
+    }
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(
             MethodArgumentNotValidException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
