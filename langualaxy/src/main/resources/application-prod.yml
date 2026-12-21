@@ -4,3 +4,6 @@ spring:
 logging:
   level:
     com.langualaxy: INFO
+springdoc:
+  api-docs:
+    enabled: false
