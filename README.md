@@ -30,6 +30,7 @@ A language-learning web app: learners take multiple-choice tests, practise vocab
 - **Tests and CI.** Unit tests with JUnit 5 and Mockito, web-layer tests with `@WebMvcTest` and MockMvc (including the security rules), and integration tests (`*IT`) against a real MariaDB in Testcontainers, sharing one container. Surefire runs the unit tests and Failsafe runs the integration tests; GitHub Actions runs `mvn verify` on every push and pull request to `main`.
 - **Containerised.** A multi-stage Dockerfile builds the jar with Maven and runs it on a slim JRE image. Docker Compose starts the API together with MariaDB and waits for the database health check before starting the app.
 - **Profiles and logging.** `dev` is the default profile for local runs, and Docker Compose runs `prod`. SLF4J logs successful logins (INFO), failed logins (WARN) and unexpected errors (ERROR, while the client gets a generic 500); passwords and tokens never go into the logs.
+- **API documentation.** springdoc-openapi generates an OpenAPI 3 spec from the controllers at runtime, and Swagger UI lets you call every endpoint from the browser, with an Authorize button for the JWT. Both are switched off in the `prod` profile.
 - **Constructor injection** throughout, with no field `@Autowired`.
 
 ## Tech stack
@@ -38,6 +39,7 @@ A language-learning web app: learners take multiple-choice tests, practise vocab
 | --- | --- |
 | Backend | Java 17, Spring Boot 3.2, Spring Web, Spring Data JPA / Hibernate, Spring Security 6, JWT (jjwt), Maven |
 | Database | MariaDB, Flyway |
+| API docs | OpenAPI 3, springdoc-openapi, Swagger UI |
 | Testing | JUnit 5, Mockito, MockMvc, Testcontainers |
 | Containers | Docker (multi-stage build), Docker Compose |
 | Frontend | Vue 3, Vue Router, Bootstrap 5 |
@@ -55,7 +57,7 @@ langualaxy/            Spring Boot backend
     mapper/            entity <-> DTO mapping
     exception/         custom exceptions and the global error handler
     security/          JWT authentication filter
-    config/            security, CORS and configuration properties
+    config/            security, CORS, OpenAPI and configuration properties
   src/main/resources/db/migration/   Flyway migrations
   Dockerfile           multi-stage build: Maven -> JRE image
   docker-compose.yml   API + MariaDB
@@ -137,7 +139,15 @@ Start the backend first: the Vue dev server then runs on `http://localhost:8081`
 
 ### 4. Log in as admin and add a test
 
-The frontend has no login page yet, and only admins can create tests, so for now use the API with the admin account from your `.env`. First log in:
+The frontend has no login page yet, and only admins can create tests, so for now use the API with the admin account from your `.env`.
+
+The easiest way is Swagger UI at `http://localhost:8080/swagger-ui.html` (switched off in `prod`, so not in the Compose quick start):
+
+1. Call `POST /api/auth/login` with the admin username and password and copy the token from the response.
+2. Click **Authorize** and paste the token, without the `Bearer ` prefix.
+3. Call `POST /api/tests`; the token is now sent with every request.
+
+Or do the same with curl. First log in:
 
 ```bash
 curl -X POST http://localhost:8080/api/auth/login \
@@ -175,6 +185,8 @@ cd langualaxy
 ```
 
 ## API overview
+
+Interactive docs for every endpoint, with request and response schemas, are in Swagger UI at `http://localhost:8080/swagger-ui.html`; the raw OpenAPI spec is at `/v3/api-docs`. Both are switched off in the `prod` profile, so use them when running the backend from your IDE.
 
 Access rules:
 
