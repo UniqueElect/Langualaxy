@@ -23,7 +23,8 @@ langualaxy:
     questions-per-attempt: 10
   jwt:
     secret: ${JWT_SECRET}
-    expiration: 1h
+    expiration: 15m
+    refresh-expiration: 7d
   admin:
     username: ${ADMIN_USERNAME:}
     email: ${ADMIN_EMAIL:}

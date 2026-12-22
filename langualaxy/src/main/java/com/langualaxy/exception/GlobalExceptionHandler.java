@@ -46,6 +46,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return ProblemDetail.forStatusAndDetail
                 (HttpStatus.BAD_REQUEST, "Unknown sort property: " + e.getPropertyName());
     }
+
+    @ExceptionHandler
+    public ProblemDetail handleInvalidRefreshTokenException(InvalidRefreshTokenException e){
+        return ProblemDetail.forStatusAndDetail
+                (HttpStatus.UNAUTHORIZED, "Your session has expired, please log in again");
+    }
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(
             MethodArgumentNotValidException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {

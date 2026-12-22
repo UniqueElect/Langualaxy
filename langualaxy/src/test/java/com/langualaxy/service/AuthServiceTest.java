@@ -67,7 +67,7 @@ public class AuthServiceTest {
         UsernamePasswordAuthenticationToken authRequest = new UsernamePasswordAuthenticationToken(
                 request.username(), request.password());
         when(jwtService.generateToken("Tester")).thenReturn("good");
-        assertEquals("good", authService.login(request).token());
+        assertEquals("good", authService.login(request).accessToken());
         verify(authenticationManager).authenticate(authRequest);
     }
 

@@ -3,6 +3,7 @@ package com.langualaxy.controller;
 import com.langualaxy.dto.TokenDTO;
 import com.langualaxy.dto.UserDTO;
 import com.langualaxy.request.LoginRequest;
+import com.langualaxy.request.RefreshTokenRequest;
 import com.langualaxy.request.RegisterRequest;
 import com.langualaxy.service.AuthService;
 import jakarta.validation.Valid;
@@ -30,5 +31,16 @@ public class AuthController {
     @PostMapping("/login")
     public ResponseEntity<TokenDTO> login(@Valid @RequestBody LoginRequest request) {
         return new ResponseEntity<>(authService.login(request), HttpStatus.OK);
+    }
+
+    @PostMapping("/refresh")
+    public ResponseEntity<TokenDTO> refresh(@Valid @RequestBody RefreshTokenRequest request) {
+        return new ResponseEntity<>(authService.refresh(request.refreshToken()), HttpStatus.OK);
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(@Valid @RequestBody RefreshTokenRequest request) {
+        authService.logout(request.refreshToken());
+        return new ResponseEntity<>(HttpStatus.NO_CONTENT);
     }
 }

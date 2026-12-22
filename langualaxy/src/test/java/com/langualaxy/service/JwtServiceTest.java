@@ -12,7 +12,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 public class JwtServiceTest {
     JwtService jwtService = new JwtService(new
-            JwtProperties("oRAJCZMCLoZKrB3CrIHPNpa5TsRxwsmE8jE7HknPOSk=", Duration.ofHours(1)));
+            JwtProperties("oRAJCZMCLoZKrB3CrIHPNpa5TsRxwsmE8jE7HknPOSk=", Duration.ofHours(1)
+            , Duration.ofDays(7)));
 
     @Test
     void jwtCorrect() {
@@ -24,7 +25,8 @@ public class JwtServiceTest {
     @Test
     void jwtIncorrectSignature() {
         JwtService jwtService2 = new JwtService(
-                new JwtProperties("cynVjp1rYX+hBqBSy+BsLzr4w2vgdL776BDaz/mnEuo=", Duration.ofHours(1)));
+                new JwtProperties("cynVjp1rYX+hBqBSy+BsLzr4w2vgdL776BDaz/mnEuo=", Duration.ofHours(1),
+                        Duration.ofDays(7)));
         String jws = jwtService2.generateToken("Test");
         assertThrows(SignatureException.class, () -> jwtService.readJwt(jws));
     }
@@ -32,7 +34,8 @@ public class JwtServiceTest {
     @Test
     void jwtExpired() {
         JwtService jwtService2 = new JwtService(
-                new JwtProperties("oRAJCZMCLoZKrB3CrIHPNpa5TsRxwsmE8jE7HknPOSk=", Duration.ofMinutes(-1)));
+                new JwtProperties("oRAJCZMCLoZKrB3CrIHPNpa5TsRxwsmE8jE7HknPOSk=", Duration.ofMinutes(-1),
+                        Duration.ofDays(7)));
         String jws = jwtService2.generateToken("Test");
         assertThrows(ExpiredJwtException.class, () -> jwtService.readJwt(jws));
     }

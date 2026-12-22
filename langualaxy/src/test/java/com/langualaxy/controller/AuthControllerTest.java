@@ -5,7 +5,9 @@ import com.langualaxy.config.SecurityConfig;
 import com.langualaxy.dto.TokenDTO;
 import com.langualaxy.dto.UserDTO;
 import com.langualaxy.exception.ConflictException;
+import com.langualaxy.exception.InvalidRefreshTokenException;
 import com.langualaxy.request.LoginRequest;
+import com.langualaxy.request.RefreshTokenRequest;
 import com.langualaxy.request.RegisterRequest;
 import com.langualaxy.service.AuthService;
 import com.langualaxy.service.JwtService;
@@ -77,13 +79,12 @@ public class AuthControllerTest {
     @Test
     void loginReturnsToken() throws Exception {
         LoginRequest request = new LoginRequest("Tester", "12345678");
-        when(authService.login(request)).thenReturn(new TokenDTO("token"));
+        when(authService.login(request)).thenReturn(new TokenDTO("token", "refresh"));
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.token").value("token"));
-
+                .andExpect(jsonPath("$.accessToken").value("token"));
     }
 
     @Test
@@ -94,5 +95,39 @@ public class AuthControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void refreshWithValidTokenReturns200() throws Exception {
+        RefreshTokenRequest request = new RefreshTokenRequest("refresh");
+        when(authService.refresh("refresh")).
+                thenReturn(new TokenDTO("access", "refresh"));
+        mockMvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").value("access"))
+                .andExpect(jsonPath("$.refreshToken").value("refresh"));
+    }
+
+    @Test
+    void refreshWithInvalidTokenReturns401() throws Exception {
+        RefreshTokenRequest request = new RefreshTokenRequest("invalid");
+        when(authService.refresh("invalid")).
+                thenThrow(new InvalidRefreshTokenException("Invalid refresh token"));
+        mockMvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void logoutReturns204() throws Exception {
+        RefreshTokenRequest request = new RefreshTokenRequest("refresh");
+        mockMvc.perform(post("/api/auth/logout")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isNoContent());
+        verify(authService).logout("refresh");
     }
 }
