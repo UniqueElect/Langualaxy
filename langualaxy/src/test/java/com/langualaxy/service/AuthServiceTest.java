@@ -1,6 +1,7 @@
 package com.langualaxy.service;
 
 
+import com.langualaxy.dto.TokenDTO;
 import com.langualaxy.dto.UserDTO;
 import com.langualaxy.entity.AppUser;
 import com.langualaxy.exception.ConflictException;
@@ -19,6 +20,8 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
+
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -39,6 +42,8 @@ public class AuthServiceTest {
     AuthService authService;
     @Spy
     UserMapper userMapper;
+    @Mock
+    RefreshTokenService refreshTokenService;
 
     @Test
     void repositorySavesEncodedPassword() {
@@ -67,7 +72,13 @@ public class AuthServiceTest {
         UsernamePasswordAuthenticationToken authRequest = new UsernamePasswordAuthenticationToken(
                 request.username(), request.password());
         when(jwtService.generateToken("Tester")).thenReturn("good");
-        assertEquals("good", authService.login(request).token());
+        AppUser user = new AppUser("Tester", "aboba@gmail.com", "12345678");
+        when(userRepository.findByUsername("Tester")).thenReturn
+                (Optional.of(user));
+        when(refreshTokenService.create(user)).thenReturn("refresh");
+        TokenDTO tokenDTO = authService.login(request);
+        assertEquals("good", tokenDTO.accessToken());
+        assertEquals("refresh", tokenDTO.refreshToken());
         verify(authenticationManager).authenticate(authRequest);
     }
 

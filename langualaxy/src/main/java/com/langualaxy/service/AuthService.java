@@ -14,6 +14,7 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class AuthService {
@@ -21,17 +22,20 @@ public class AuthService {
     private final UserRepository userRepository;
     private final UserMapper userMapper;
     private final JwtService jwtService;
+    private final RefreshTokenService refreshTokenService;
 
     private final AuthenticationManager authenticationManager;
     private static final Logger log = LoggerFactory.getLogger(AuthService.class);
 
     public AuthService(PasswordEncoder passwordEncoder, UserRepository userRepository,
-                       UserMapper userMapper, AuthenticationManager authenticationManager, JwtService jwtService) {
+                       UserMapper userMapper, AuthenticationManager authenticationManager, JwtService jwtService,
+                       RefreshTokenService refreshTokenService) {
         this.passwordEncoder = passwordEncoder;
         this.userRepository = userRepository;
         this.userMapper = userMapper;
         this.authenticationManager = authenticationManager;
         this.jwtService = jwtService;
+        this.refreshTokenService = refreshTokenService;
     }
 
     public UserDTO register(RegisterRequest request) {
@@ -52,7 +56,21 @@ public class AuthService {
                 username, request.password());
         authenticationManager.authenticate(authRequest);
         String jwt = jwtService.generateToken(username);
+        AppUser user = userRepository.findByUsername(username).orElseThrow();
+        String refreshToken = refreshTokenService.create(user);
         log.info("User {} logged in successfully", username);
-        return new TokenDTO(jwt);
+        return new TokenDTO(jwt, refreshToken);
+    }
+
+    @Transactional
+    public TokenDTO refresh(String refreshToken) {
+        AppUser user = refreshTokenService.rotate(refreshToken);
+        String refresh = refreshTokenService.create(user);
+        String access = jwtService.generateToken(user.getUsername());
+        return new TokenDTO(access, refresh);
+    }
+
+    public void logout(String refreshToken) {
+        refreshTokenService.delete(refreshToken);
     }
 }
