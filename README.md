@@ -15,7 +15,7 @@ A language-learning web app: learners take multiple-choice tests, practise vocab
 - **Flashcards.** Picture cards with a word, grouped by theme. Uploading a card with a new theme creates the theme automatically.
 - **Lessons.** Upload, download and rename study files.
 - **Themes.** Manage the themes that group flashcards.
-- **Accounts and roles.** Register and log in to get a JWT. Anyone can browse and take tests, logged-in users can also see flashcards, themes and files, and creating, editing or deleting content is for admins only.
+- **Accounts and roles.** Register and log in to get an access token and a refresh token. Anyone can browse and take tests, logged-in users can also see flashcards, themes and files, and creating, editing or deleting content is for admins only.
 
 ## Under the hood
 
@@ -23,7 +23,8 @@ A language-learning web app: learners take multiple-choice tests, practise vocab
 - **No N+1 queries.** Starting a test takes three SQL queries no matter how many questions it has: an existence check, the questions, and all their answer options in one batch.
 - **Persistence settings.** All `@ManyToOne` associations are lazy, `open-in-view` is disabled, and every service method runs in a transaction (read-only for queries). Deleting a test cascades to its questions and answer options.
 - **Light file list.** The lessons list loads only file metadata through a JPQL constructor expression; file contents are read only on download.
-- **Stateless JWT authentication.** Spring Security 6 with a custom `OncePerRequestFilter`. The client logs in once and gets a token signed with HMAC-SHA256 that expires after an hour, then sends it as `Authorization: Bearer <token>`. There are no server sessions, and passwords are stored as BCrypt hashes. A missing or invalid token returns 401, and a valid token without the required role returns 403; both come back as Problem Details JSON from a custom `AuthenticationEntryPoint` and `AccessDeniedHandler`, like every other error.
+- **Stateless JWT authentication.** Spring Security 6 with a custom `OncePerRequestFilter`. The client logs in and gets a short-lived access token (15 minutes) signed with HMAC-SHA256, then sends it as `Authorization: Bearer <token>`. There are no server sessions, and passwords are stored as BCrypt hashes. A missing or invalid token returns 401, and a valid token without the required role returns 403; both come back as Problem Details JSON from a custom `AuthenticationEntryPoint` and `AccessDeniedHandler`, like every other error.
+- **Refresh tokens with rotation.** Login also returns a refresh token: 32 random bytes from `SecureRandom`, stored in the database and valid for 7 days. `POST /api/auth/refresh` exchanges it for a new access token and a new refresh token and deletes the old one, so each refresh token works only once. Logging out deletes the refresh token, and an unknown or expired one returns 401. An integration test covers the whole cycle: log in, refresh, then reuse the old token and get 401.
 - **Optimistic locking.** Tests carry a `@Version` field. An edit based on stale data returns 409 Conflict instead of silently overwriting someone else's change.
 - **Flyway migrations.** The schema lives in versioned SQL migrations; Hibernate only validates it on startup.
 - **Consistent errors.** A global `@RestControllerAdvice` returns Problem Details JSON: a missing resource is a clear 404, an outdated edit is 409, and a wrong password is 401.
@@ -143,7 +144,7 @@ The frontend has no login page yet, and only admins can create tests, so for now
 
 The easiest way is Swagger UI at `http://localhost:8080/swagger-ui.html` (switched off in `prod`, so not in the Compose quick start):
 
-1. Call `POST /api/auth/login` with the admin username and password and copy the token from the response.
+1. Call `POST /api/auth/login` with the admin username and password and copy `accessToken` from the response.
 2. Click **Authorize** and paste the token, without the `Bearer ` prefix.
 3. Call `POST /api/tests`; the token is now sent with every request.
 
@@ -153,15 +154,15 @@ Or do the same with curl. First log in:
 curl -X POST http://localhost:8080/api/auth/login \
   -H "Content-Type: application/json" \
   -d '{ "username": "admin", "password": "<ADMIN_PASSWORD>" }'
-# → { "token": "eyJhbGciOiJIUzI1NiJ9..." }
+# → { "accessToken": "eyJhbGciOiJIUzI1NiJ9...", "refreshToken": "Xk3..." }
 ```
 
-Then send the token with the request:
+Then send the access token with the request:
 
 ```bash
 curl -X POST http://localhost:8080/api/tests \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer <token>" \
+  -H "Authorization: Bearer <accessToken>" \
   -d '{
         "name": "Present Simple",
         "questions": [
@@ -194,11 +195,11 @@ Access rules:
 - **Any logged-in user:** also read flashcards, themes, questions and files.
 - **Admin only:** every other `POST`, every `.../delete/...` endpoint, and `/api/users`.
 
-Send the token as `Authorization: Bearer <token>`. Without it a protected endpoint returns 401; with a user token on an admin endpoint it returns 403.
+Send the access token as `Authorization: Bearer <token>`. Without it a protected endpoint returns 401; with a user token on an admin endpoint it returns 403. The access token expires after 15 minutes; get a new pair with `POST /api/auth/refresh` and `{ "refreshToken": "..." }`.
 
 | Resource | Base path | Notable endpoints |
 | --- | --- | --- |
-| Auth | `/api/auth` | `POST /register` creates an account (409 if the username or email is taken); `POST /login` returns `{ "token": "..." }` (401 on a wrong username or password) |
+| Auth | `/api/auth` | `POST /register` creates an account (409 if the username or email is taken); `POST /login` returns `{ "accessToken": "...", "refreshToken": "..." }` (401 on a wrong username or password); `POST /refresh` exchanges a refresh token for a new pair (401 if it is unknown or expired); `POST /logout` deletes the refresh token (204) |
 | Users | `/api/users` | admin only: `GET /all`, `GET /get/{id}` |
 | Tests | `/api/tests` | `POST /api/tests` creates a test with its questions and options; `POST /edit/{id}` renames a test and needs its current `version` (409 if it is outdated); `GET /{id}/start` returns up to 10 random questions without correct answers; `POST /{id}/submit` checks the answers and returns the ids of correctly answered questions |
 | Questions | `/api/questions` | create, read and update single questions |
