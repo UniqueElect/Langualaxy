@@ -17,6 +17,48 @@ A language-learning web app: learners take multiple-choice tests, practise vocab
 - **Themes.** Manage the themes that group flashcards.
 - **Accounts and roles.** Register and log in to get an access token and a refresh token. Anyone can browse and take tests, logged-in users can also see flashcards, themes and files, and creating, editing or deleting content is for admins only.
 
+## Architecture
+
+A request goes through the JWT filter and then the usual layers down to MariaDB. Both containers run in Docker Compose, and Docker checks the app's health through Actuator.
+
+```mermaid
+flowchart LR
+    subgraph clients[Clients]
+        vue([Vue frontend])
+        swagger([Swagger UI / Postman])
+    end
+
+    subgraph compose[Docker Compose]
+        subgraph app[Spring Boot app]
+            filter[JwtAuthFilter] --> ctrl[Controllers]
+            ctrl --> svc[Services]
+            svc --> repos[Repositories<br/>Spring Data JPA]
+            flyway[Flyway]
+            actuator[Actuator health]
+        end
+        db[(MariaDB)]
+    end
+
+    docker{{Docker engine}}
+
+    vue -->|REST + JWT| filter
+    swagger -->|REST + JWT| filter
+    repos -->|JPA / Hibernate| db
+    flyway -->|migrations on startup| db
+    actuator -->|ping| db
+    docker -.->|healthcheck<br/>GET /actuator/health| actuator
+```
+
+Every push and pull request to `main` runs the full test suite:
+
+```mermaid
+flowchart LR
+    push([Push / PR to main]) --> gha[GitHub Actions]
+    gha -->|mvn verify| unit[Unit tests<br/>Surefire]
+    unit --> it[Integration tests<br/>Failsafe]
+    it --> tc[(MariaDB in<br/>Testcontainers)]
+```
+
 ## Under the hood
 
 - **DTOs at the API boundary.** Responses are Java records, and create and update endpoints accept request DTOs instead of entities, so a client cannot set ids or relations directly.
@@ -29,7 +71,7 @@ A language-learning web app: learners take multiple-choice tests, practise vocab
 - **Flyway migrations.** The schema lives in versioned SQL migrations; Hibernate only validates it on startup.
 - **Consistent errors.** A global `@RestControllerAdvice` returns Problem Details JSON: a missing resource is a clear 404, an outdated edit is 409, and a wrong password is 401.
 - **Tests and CI.** Unit tests with JUnit 5 and Mockito, web-layer tests with `@WebMvcTest` and MockMvc (including the security rules), and integration tests (`*IT`) against a real MariaDB in Testcontainers, sharing one container. Surefire runs the unit tests and Failsafe runs the integration tests; GitHub Actions runs `mvn verify` on every push and pull request to `main`.
-- **Containerised.** A multi-stage Dockerfile builds the jar with Maven and runs it on a slim JRE image. Docker Compose starts the API together with MariaDB and waits for the database health check before starting the app.
+- **Containerised.** A multi-stage Dockerfile builds the jar with Maven and runs it on a slim JRE image. Docker Compose starts the API together with MariaDB and waits for the database health check before starting the app. The app has its own health check too: Compose calls Spring Boot Actuator's `/actuator/health`, which also pings the database, so `docker compose ps` shows the app as unhealthy if the database goes down.
 - **Profiles and logging.** `dev` is the default profile for local runs, and Docker Compose runs `prod`. SLF4J logs successful logins (INFO), failed logins (WARN) and unexpected errors (ERROR, while the client gets a generic 500); passwords and tokens never go into the logs.
 - **API documentation.** springdoc-openapi generates an OpenAPI 3 spec from the controllers at runtime, and Swagger UI lets you call every endpoint from the browser, with an Authorize button for the JWT. Both are switched off in the `prod` profile.
 - **Constructor injection** throughout, with no field `@Autowired`.
@@ -38,7 +80,7 @@ A language-learning web app: learners take multiple-choice tests, practise vocab
 
 | Layer | Technologies |
 | --- | --- |
-| Backend | Java 17, Spring Boot 3.2, Spring Web, Spring Data JPA / Hibernate, Spring Security 6, JWT (jjwt), Maven |
+| Backend | Java 17, Spring Boot 3.2, Spring Web, Spring Data JPA / Hibernate, Spring Security 6, JWT (jjwt), Spring Boot Actuator, Maven |
 | Database | MariaDB, Flyway |
 | API docs | OpenAPI 3, springdoc-openapi, Swagger UI |
 | Testing | JUnit 5, Mockito, MockMvc, Testcontainers |
@@ -61,7 +103,7 @@ langualaxy/            Spring Boot backend
     config/            security, CORS, OpenAPI and configuration properties
   src/main/resources/db/migration/   Flyway migrations
   Dockerfile           multi-stage build: Maven -> JRE image
-  docker-compose.yml   API + MariaDB
+  docker-compose.yml   API + MariaDB, both with health checks
 langualaxy front/      Vue 3 frontend
 ```
 
@@ -81,7 +123,7 @@ cp .env.example .env    # fill in DB_PASSWORD, JWT_SECRET and, optionally, the A
 docker compose up --build
 ```
 
-This builds the backend image, starts MariaDB with a persistent volume and runs the API on `http://localhost:8080` with the `prod` profile. Inside Compose the app reaches the database by its service name, so `DB_URL` from `.env` is overridden. Stop everything with `docker compose down`; add `-v` to delete the database volume as well.
+This builds the backend image, starts MariaDB with a persistent volume and runs the API on `http://localhost:8080` with the `prod` profile. Inside Compose the app reaches the database by its service name, so `DB_URL` from `.env` is overridden. Run `docker compose ps` to check that both containers are `healthy`. Stop everything with `docker compose down`; add `-v` to delete the database volume as well.
 
 To run the backend from your IDE instead, follow steps 1 and 2.
 
@@ -191,7 +233,7 @@ Interactive docs for every endpoint, with request and response schemas, are in S
 
 Access rules:
 
-- **No token:** register, log in, read tests (`GET /api/tests/**`) and submit answers (`POST /api/tests/{id}/submit`).
+- **No token:** register, log in, read tests (`GET /api/tests/**`), submit answers (`POST /api/tests/{id}/submit`) and check health (`GET /actuator/health`).
 - **Any logged-in user:** also read flashcards, themes, questions and files.
 - **Admin only:** every other `POST`, every `.../delete/...` endpoint, and `/api/users`.
 
