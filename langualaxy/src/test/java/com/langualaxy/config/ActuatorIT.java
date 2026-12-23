@@ -21,7 +21,7 @@ public class ActuatorIT extends AbstractIntegrationTest {
     MockMvc mockMvc;
 
     @Test
-    void actuatorReturn200() throws Exception {
+    void healthEndpointIsPublicAndUp() throws Exception {
         mockMvc.perform(get("/actuator/health"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("UP"));
