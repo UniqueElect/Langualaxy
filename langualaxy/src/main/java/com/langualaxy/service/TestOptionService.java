@@ -9,6 +9,7 @@ import com.langualaxy.repository.QuestionRepository;
 import com.langualaxy.repository.TestOptionRepository;
 import com.langualaxy.request.OptionCreationRequest;
 import com.langualaxy.request.OptionUpdateRequest;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,6 +29,7 @@ public class TestOptionService {
     }
 
     @Transactional
+    @CacheEvict(cacheNames = "testQuestions", allEntries = true)
     public TestOptionDTO createTestOption(OptionCreationRequest request) {
         Question question = questionRepository.findById(request.questionId())
                 .orElseThrow(() -> new NotFoundException("Question", request.questionId()));
@@ -49,6 +51,7 @@ public class TestOptionService {
     }
 
     @Transactional
+    @CacheEvict(cacheNames = "testQuestions", allEntries = true)
     public TestOptionDTO updateTestOption(Long testOptionId, OptionUpdateRequest request) {
         TestOption testOption = testOptionRepository.findById(testOptionId)
                 .orElseThrow(() -> new NotFoundException("TestOption", testOptionId));
@@ -58,6 +61,7 @@ public class TestOptionService {
     }
 
     @Transactional
+    @CacheEvict(cacheNames = "testQuestions", allEntries = true)
     public void deleteTestOption(Long testOptionId) {
         testOptionRepository.deleteById(testOptionId);
     }

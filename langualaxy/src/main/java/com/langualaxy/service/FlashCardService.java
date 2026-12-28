@@ -8,6 +8,7 @@ import com.langualaxy.mapper.FlashCardMapper;
 import com.langualaxy.repository.FlashCardRepository;
 import com.langualaxy.repository.ThemeRepository;
 import com.langualaxy.request.FlashCardUpdateRequest;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,6 +26,7 @@ public class FlashCardService {
         this.flashCardMapper = flashCardMapper;
     }
     @Transactional
+    @CacheEvict(cacheNames = "themes", allEntries = true)
     public FlashCardDTO createFlashCard(String themeText, String word, byte[] image) {
         Theme flashCardTheme = themeRepository.findByText(themeText)
                 .orElseGet(() -> themeRepository.save(new Theme(themeText)));
