@@ -7,6 +7,8 @@ import com.langualaxy.mapper.ThemeMapper;
 import com.langualaxy.repository.ThemeRepository;
 import com.langualaxy.request.ThemeCreationRequest;
 import com.langualaxy.request.ThemeUpdateRequest;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,6 +25,7 @@ public class ThemeService {
         this.themeMapper = themeMapper;
     }
     @Transactional
+    @CacheEvict(cacheNames = "themes", allEntries = true)
     public ThemeDTO createTheme(ThemeCreationRequest request) {
         Theme theme = new Theme(request.text());
         return themeMapper.toDto(themeRepository.save(theme));
@@ -33,16 +36,19 @@ public class ThemeService {
                 .orElseThrow(() -> new NotFoundException("Theme", id));
     }
     @Transactional(readOnly = true)
+    @Cacheable("themes")
     public List<ThemeDTO> getAllThemes() {
         return themeRepository.findAll().stream().map(themeMapper::toDto).toList();
     }
     @Transactional
+    @CacheEvict(cacheNames = "themes", allEntries = true)
     public ThemeDTO updateTheme(Long id, ThemeUpdateRequest request) {
         Theme th =  themeRepository.findById(id).orElseThrow(() -> new NotFoundException("Theme", id));
         th.setText(request.text());
         return themeMapper.toDto(themeRepository.save(th));
     }
     @Transactional
+    @CacheEvict(cacheNames = "themes", allEntries = true)
     public void deleteTheme(Long id) {
         themeRepository.deleteById(id);
     }

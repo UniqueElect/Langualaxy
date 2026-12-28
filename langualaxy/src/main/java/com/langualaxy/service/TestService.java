@@ -4,17 +4,17 @@ import com.langualaxy.dto.PageResponse;
 import com.langualaxy.dto.QuestionDTO;
 import com.langualaxy.dto.TestDTO;
 import com.langualaxy.dto.TestResult;
-import com.langualaxy.entity.Question;
 import com.langualaxy.entity.Test;
 import com.langualaxy.entity.TestOption;
 import com.langualaxy.exception.ConflictException;
 import com.langualaxy.exception.NotFoundException;
-import com.langualaxy.mapper.QuestionMapper;
 import com.langualaxy.mapper.TestMapper;
-import com.langualaxy.repository.QuestionRepository;
 import com.langualaxy.repository.TestOptionRepository;
 import com.langualaxy.repository.TestRepository;
-import com.langualaxy.request.*;
+import com.langualaxy.request.TestCreationRequest;
+import com.langualaxy.request.TestSubmitRequest;
+import com.langualaxy.request.TestUpdateRequest;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,20 +27,17 @@ import java.util.stream.Collectors;
 public class TestService {
     private final TestRepository testRepository;
 
-    private final QuestionRepository questionRepository;
-
     private final TestOptionRepository testOptionRepository;
     private final TestMapper testMapper;
-    private final QuestionMapper questionMapper;
+    private final TestQuestionsProvider testQuestionsProvider;
 
     public TestService(TestRepository testRepository,
-                       QuestionRepository questionRepository, TestOptionRepository testOptionRepository
-            , TestMapper testMapper, QuestionMapper questionMapper) {
+                       TestOptionRepository testOptionRepository
+            , TestMapper testMapper, TestQuestionsProvider testQuestionsProvider) {
         this.testRepository = testRepository;
         this.testOptionRepository = testOptionRepository;
-        this.questionRepository = questionRepository;
         this.testMapper = testMapper;
-        this.questionMapper = questionMapper;
+        this.testQuestionsProvider = testQuestionsProvider;
     }
 
     @Transactional
@@ -61,7 +58,7 @@ public class TestService {
     public TestDTO updateTest(Long testId, TestUpdateRequest request) {
         Test test = testRepository.findById(testId)
                 .orElseThrow(() -> new NotFoundException("Test", testId));
-        if(!test.getVersion().equals(request.version())){
+        if (!test.getVersion().equals(request.version())) {
             throw new ConflictException("Your data is outdated");
         }
         test.setTitle(request.title());
@@ -69,31 +66,25 @@ public class TestService {
     }
 
     @Transactional
+    @CacheEvict(cacheNames = "testQuestions", key = "#testId")
     public void deleteTest(Long testId) {
         testRepository.deleteById(testId);
     }
 
 
-    private List<Question> selectRandomQuestions(List<Question> questions, int numQuestions) {
+    private List<QuestionDTO> selectRandomQuestions(List<QuestionDTO> questions, int numQuestions) {
         var copy = new ArrayList<>(questions);
         Collections.shuffle(copy);
         return copy.subList(0, Math.min(copy.size(), numQuestions));
     }
 
     public List<QuestionDTO> startTest(Long testId, int numQuestions) {
-        if (!testRepository.existsById(testId)) {
-            throw new NotFoundException("Test", testId);
-        }
-        List<Question> allQuestionsForTest = questionRepository.findByTestId(testId);
+
+        List<QuestionDTO> allQuestionsForTest = testQuestionsProvider.getQuestions(testId);
         if (allQuestionsForTest.isEmpty()) {
             return Collections.emptyList();
         }
-        List<Question> selectedQuestions = selectRandomQuestions(allQuestionsForTest, numQuestions);
-        var optionsByQuestionId = testOptionRepository.
-                findByQuestionIdIn(selectedQuestions.stream().map(Question::getId).toList()).stream()
-                .collect(Collectors.groupingBy(o -> o.getQuestion().getId()));
-        return selectedQuestions.stream()
-                .map(q -> questionMapper.toDTO(q, optionsByQuestionId.getOrDefault(q.getId(), List.of()))).toList();
+        return selectRandomQuestions(allQuestionsForTest, numQuestions);
     }
 
     public TestResult submitTest(Long testId, TestSubmitRequest answers) {

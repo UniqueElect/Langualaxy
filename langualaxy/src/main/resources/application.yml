@@ -18,6 +18,14 @@ spring:
     password: ${DB_PASSWORD}
     driver-class-name: org.mariadb.jdbc.Driver
 
+  cache:
+    type: caffeine
+    cache-names: testQuestions, themes
+    caffeine:
+      spec:
+        maximumSize: 500
+        expireAfterWrite: 10m
+
 langualaxy:
   tests:
     questions-per-attempt: 10

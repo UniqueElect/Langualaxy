@@ -9,6 +9,7 @@ import com.langualaxy.repository.QuestionRepository;
 import com.langualaxy.repository.TestRepository;
 import com.langualaxy.request.QuestionCreationRequest;
 import com.langualaxy.request.QuestionUpdateRequest;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,6 +28,7 @@ public class QuestionService {
     }
 
     @Transactional
+    @CacheEvict(cacheNames = "testQuestions", allEntries = true)
     public QuestionDTO createQuestion(QuestionCreationRequest request) {
         Test test = testRepository.findById(request.testId())
                 .orElseThrow(() -> new NotFoundException("Test", request.testId()));
@@ -47,6 +49,7 @@ public class QuestionService {
     }
 
     @Transactional
+    @CacheEvict(cacheNames = "testQuestions", allEntries = true)
     public QuestionDTO updateQuestion(Long questionId, QuestionUpdateRequest request) {
         Question question = questionRepository.findById(questionId)
                 .orElseThrow(() -> new NotFoundException("Question", questionId));
@@ -55,6 +58,7 @@ public class QuestionService {
     }
 
     @Transactional
+    @CacheEvict(cacheNames = "testQuestions", allEntries = true)
     public void deleteQuestion(Long questionId) {
         questionRepository.deleteById(questionId);
     }
