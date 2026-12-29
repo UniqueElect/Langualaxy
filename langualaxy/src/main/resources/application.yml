@@ -22,9 +22,12 @@ spring:
     type: caffeine
     cache-names: testQuestions, themes
     caffeine:
-      spec:
-        maximumSize: 500
-        expireAfterWrite: 10m
+      spec: maximumSize=500, expireAfterWrite=10m
+
+management:
+  health:
+    redis:
+      enabled: false
 
 langualaxy:
   tests:
@@ -37,3 +40,4 @@ langualaxy:
     username: ${ADMIN_USERNAME:}
     email: ${ADMIN_EMAIL:}
     password: ${ADMIN_PASSWORD:}
+

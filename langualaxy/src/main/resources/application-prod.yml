@@ -1,4 +1,8 @@
 spring:
+  cache:
+    type: redis
+    redis:
+      time-to-live: 10m
   jpa:
     show-sql: false
 logging:
@@ -7,3 +11,7 @@ logging:
 springdoc:
   api-docs:
     enabled: false
+management:
+  health:
+    redis:
+      enabled: true

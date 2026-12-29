@@ -1,4 +1,6 @@
 package com.langualaxy.dto;
 
-public record ThemeDTO(Long id, String text) {
+import java.io.Serializable;
+
+public record ThemeDTO(Long id, String text) implements Serializable {
 }
