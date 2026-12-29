@@ -1,4 +1,6 @@
 package com.langualaxy.dto;
 
-public record TestOptionDTO(Long id, String text) {
+import java.io.Serializable;
+
+public record TestOptionDTO(Long id, String text) implements Serializable {
 }
